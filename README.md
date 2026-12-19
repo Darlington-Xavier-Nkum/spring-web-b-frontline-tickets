@@ -9,6 +9,16 @@ mvn spring-boot:run
 
 Open [Swagger UI](http://localhost:8080/swagger-ui.html) for the full API.
 The default H2 database is stored in `data/` relative to the launch directory.
+Set `FRONTLINE_DB_URL` to select another H2 database. The default URL uses
+`WRITE_DELAY=0` to flush each commit to disk.
+
+Springdoc generates the contract from the running API. Regenerate the checked-in
+copy from the project root with the server running.
+
+```sh
+curl -fsS http://localhost:8080/v3/api-docs | python3 -m json.tool --indent 2 > openapi.json
+git diff -- openapi.json
+```
 
 ## Claim one ticket
 
@@ -40,9 +50,9 @@ serializes unrelated purchases too, a throughput cost accepted for this small
 platform. A unique constraint also protects purchase keys.
 
 The event, category and price are copied onto the receipt at issue. Catalogue
-deletions cannot erase purchase history. Each category has its own capacity
-and count of issued receipts, so adding a VIP tier uses the existing ticket
-type endpoint.
+deletions cannot erase purchase history. Each sale updates the category's
+issue count in the same transaction as the receipt. A VIP tier can have its
+own price and capacity through the existing ticket type endpoint.
 
 ## Availability
 
@@ -53,9 +63,12 @@ successful claim secures a place.
 
 ## Test coverage
 
+Run just the claim tests with `mvn -Dtest='Claim*Test' test`.
+
 The suite exercises the original catalogue routes, receipt creation and
 retrieval, validation errors, missing resources, conflicting keys, tier
 isolation, capacity reductions and recovery after deletion. Two simultaneous
 requests compete for one place with both matching and distinct keys. A separate
 test closes and reopens a file database and checks the receipt and catalogue
-IDs. Power loss, sustained traffic and backup restoration are untested.
+IDs. Tests also cover transaction rollback and upgrades from text prices.
+Power loss, sustained traffic and backup restoration are untested.

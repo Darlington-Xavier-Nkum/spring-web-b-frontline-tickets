@@ -420,10 +420,13 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
+            "description": "36-character hyphenated UUID for this purchase",
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "maxLength": 36,
+              "minLength": 36
             }
           }
         ],
@@ -694,7 +697,8 @@
           },
           "buyerReference": {
             "type": "string",
-            "description": "Must contain a non-whitespace character.",
+            "description": "Must contain a non-whitespace character. Earlier purchases can replay their original longer reference.",
+            "maxLength": 128,
             "minLength": 1
           }
         },

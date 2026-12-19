@@ -1,5 +1,6 @@
 package com.frontline.tickets.repository;
 
+import com.frontline.tickets.model.Inventory;
 import com.frontline.tickets.model.TicketType;
 
 import org.springframework.jdbc.core.RowMapper;
@@ -11,6 +12,14 @@ import java.util.Optional;
 
 @Repository
 public class TicketTypeRepository {
+    private static final String PROJECTION =
+            "SELECT id, event_id, name, price, capacity FROM ticket_types";
+    private static final String INVENTORY =
+            """
+            SELECT id, event_id, name, price, capacity, issued FROM ticket_types
+            WHERE id = ? AND event_id = ?
+            """;
+
     private static final RowMapper<TicketType> ROW =
             (rs, row) ->
                     new TicketType(
@@ -26,22 +35,38 @@ public class TicketTypeRepository {
     }
 
     public List<TicketType> findAll() {
-        return jdbc.sql("SELECT * FROM ticket_types ORDER BY id").query(ROW).list();
+        return jdbc.sql(PROJECTION + " ORDER BY id").query(ROW).list();
     }
 
     public Optional<TicketType> findById(Long id) {
-        return jdbc.sql("SELECT * FROM ticket_types WHERE id = ?").param(id).query(ROW).optional();
+        return jdbc.sql(PROJECTION + " WHERE id = ?").param(id).query(ROW).optional();
     }
 
-    public Optional<TicketType> lockById(Long id) {
-        return jdbc.sql("SELECT * FROM ticket_types WHERE id = ? FOR UPDATE")
-                .param(id)
-                .query(ROW)
+    public Optional<Inventory> lockInventory(long eventId, long typeId) {
+        return inventory(INVENTORY + " FOR UPDATE", eventId, typeId);
+    }
+
+    public Optional<Inventory> findInventory(long eventId, long typeId) {
+        return inventory(
+                INVENTORY
+                        + " AND EXISTS (SELECT 1 FROM events e WHERE e.id = ticket_types.event_id)",
+                eventId,
+                typeId);
+    }
+
+    private Optional<Inventory> inventory(String sql, long eventId, long typeId) {
+        return jdbc.sql(sql)
+                .params(typeId, eventId)
+                .query((rs, row) -> new Inventory(ROW.mapRow(rs, row), rs.getLong("issued")))
                 .optional();
     }
 
+    public void recordSale(long typeId) {
+        jdbc.sql("UPDATE ticket_types SET issued = issued + 1 WHERE id = ?").param(typeId).update();
+    }
+
     public List<TicketType> findByEventId(Long eventId) {
-        return jdbc.sql("SELECT * FROM ticket_types WHERE event_id = ? ORDER BY id")
+        return jdbc.sql(PROJECTION + " WHERE event_id = ? ORDER BY id")
                 .param(eventId)
                 .query(ROW)
                 .list();
@@ -54,12 +79,12 @@ public class TicketTypeRepository {
         }
         jdbc.sql(
                         "MERGE INTO ticket_types (id, event_id, name, price, capacity) KEY(id)"
-                            + " VALUES (?, ?, ?, ?, ?)")
+                                + " VALUES (?, ?, ?, ?, ?)")
                 .params(
                         id,
                         ticketType.getEventId(),
                         ticketType.getName(),
-                        ticketType.getPrice().toString(),
+                        ticketType.getPrice(),
                         ticketType.getCapacity())
                 .update();
         return new TicketType(

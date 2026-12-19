@@ -12,6 +12,7 @@ import java.util.Optional;
 
 @Repository
 public class EventRepository {
+    private static final String PROJECTION = "SELECT id, name, venue, starts_at FROM events";
     private static final RowMapper<Event> ROW =
             (rs, row) ->
                     new Event(
@@ -26,18 +27,15 @@ public class EventRepository {
     }
 
     public List<Event> findAll() {
-        return jdbc.sql("SELECT * FROM events ORDER BY id").query(ROW).list();
+        return jdbc.sql(PROJECTION + " ORDER BY id").query(ROW).list();
     }
 
     public Optional<Event> findById(Long id) {
-        return jdbc.sql("SELECT * FROM events WHERE id = ?").param(id).query(ROW).optional();
+        return jdbc.sql(PROJECTION + " WHERE id = ?").param(id).query(ROW).optional();
     }
 
     public Optional<Event> lockById(Long id) {
-        return jdbc.sql("SELECT * FROM events WHERE id = ? FOR UPDATE")
-                .param(id)
-                .query(ROW)
-                .optional();
+        return jdbc.sql(PROJECTION + " WHERE id = ? FOR UPDATE").param(id).query(ROW).optional();
     }
 
     public boolean existsById(Long id) {

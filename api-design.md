@@ -1,11 +1,11 @@
 # Ticket claims
 
-One claim issues one ticket for one ticket type. The client generates a UUID for
+One claim issues one ticket for one ticket type. The client generates a 36-character hyphenated UUID for
 each purchase attempt and keeps it through retries.
 
 | Request | Result |
 | --- | --- |
-| `POST /api/events/{eventId}/claims` | Send an `Idempotency-Key` UUID header and a JSON body with a positive integer `ticketTypeId` and a nonblank `buyerReference`. A new claim returns `201 Created` with its receipt and `Location: /api/claims/{claimId}`. |
+| `POST /api/events/{eventId}/claims` | Send an `Idempotency-Key` UUID header and a JSON body with a positive integer `ticketTypeId` and a nonblank `buyerReference` of up to 128 characters. A new claim returns `201 Created` with its receipt and `Location: /api/claims/{claimId}`. |
 | `GET /api/claims/{claimId}` | Return the original receipt with `200 OK`, including after the event or ticket type changes or is removed. |
 
 The receipt records the claim ID, buyer reference, issue time, event ID, event
@@ -14,6 +14,7 @@ Receipts are immutable. If issued claims reach or exceed the current capacity,
 availability is zero. Lowering capacity preserves existing receipts and retries.
 
 After validating input, check the key before checking the catalogue or capacity.
+The length limit applies to new purchases. Existing receipts accept their original reference.
 Keys are global across claims. The same key, event ID, ticket type ID and buyer
 reference return the original receipt and Location with `200 OK`. Compare the
 parsed IDs and the buyer reference exactly. Reusing a successful key with

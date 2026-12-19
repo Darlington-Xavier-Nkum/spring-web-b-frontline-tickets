@@ -1,9 +1,11 @@
 package com.frontline.tickets.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -12,12 +14,21 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 public record ClaimRequest(
-        @NotNull @Positive @JsonDeserialize(using = TicketTypeId.class) Long ticketTypeId,
+        @NotNull @Positive @JsonDeserialize(using = TicketTypeIdDeserializer.class)
+                Long ticketTypeId,
         @NotBlank
-        @Schema(description = "Must contain a non-whitespace character.")
-        @JsonDeserialize(using = BuyerReference.class) String buyerReference) {
+                @Size(max = 128, groups = NewPurchase.class)
+                @Schema(
+                        maxLength = 128,
+                        description =
+                                "Must contain a non-whitespace character. Earlier purchases can"
+                                        + " replay their original longer reference.")
+                @JsonDeserialize(using = BuyerReferenceDeserializer.class)
+                String buyerReference) {
 
-    public static class TicketTypeId extends ValueDeserializer<Long> {
+    public interface NewPurchase {}
+
+    public static class TicketTypeIdDeserializer extends ValueDeserializer<Long> {
         @Override
         public Long deserialize(JsonParser parser, DeserializationContext context) {
             if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT)) {
@@ -27,7 +38,7 @@ public record ClaimRequest(
         }
     }
 
-    public static class BuyerReference extends ValueDeserializer<String> {
+    public static class BuyerReferenceDeserializer extends ValueDeserializer<String> {
         @Override
         public String deserialize(JsonParser parser, DeserializationContext context) {
             if (!parser.hasToken(JsonToken.VALUE_STRING)) {

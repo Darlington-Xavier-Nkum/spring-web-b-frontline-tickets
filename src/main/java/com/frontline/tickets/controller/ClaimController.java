@@ -5,6 +5,8 @@ import com.frontline.tickets.dto.ClaimReceipt;
 import com.frontline.tickets.dto.ClaimRequest;
 import com.frontline.tickets.service.ClaimService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -25,9 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.beans.PropertyEditorSupport;
 import java.net.URI;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @RestController
 public class ClaimController {
+    private static final Pattern UUID_FORMAT =
+            Pattern.compile("(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}");
     private final ClaimService service;
 
     public ClaimController(ClaimService service) {
@@ -41,16 +46,16 @@ public class ClaimController {
                 new PropertyEditorSupport() {
                     @Override
                     public void setAsText(String text) {
-                        UUID id = UUID.fromString(text);
-                        if (!id.toString().equalsIgnoreCase(text)) {
-                            throw new IllegalArgumentException("Expected a UUID");
+                        if (text.length() != 36 || !UUID_FORMAT.matcher(text).matches()) {
+                            throw new IllegalArgumentException(
+                                    binder.getObjectName() + " must be a canonical UUID");
                         }
-                        setValue(id);
+                        setValue(UUID.fromString(text));
                     }
                 });
     }
 
-    @io.swagger.v3.oas.annotations.Operation(
+    @Operation(
             summary = "Claim one ticket",
             description =
                     "Reuse the same UUID for retries. A matching purchase returns its original"
@@ -77,7 +82,11 @@ public class ClaimController {
     @PostMapping("/api/events/{eventId}/claims")
     public ResponseEntity<ClaimReceipt> purchase(
             @PathVariable long eventId,
-            @RequestHeader("Idempotency-Key") UUID key,
+            @Parameter(
+                            description = "36-character hyphenated UUID for this purchase",
+                            schema = @Schema(format = "uuid", minLength = 36, maxLength = 36))
+                    @RequestHeader("Idempotency-Key")
+                    UUID key,
             @Valid @RequestBody ClaimRequest request) {
         var purchase = service.purchase(eventId, key, request);
         return ResponseEntity.status(purchase.created() ? HttpStatus.CREATED : HttpStatus.OK)

@@ -1,5 +1,7 @@
 package com.frontline.tickets.dto;
 
+import com.frontline.tickets.model.Claim;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -15,4 +17,18 @@ public record ClaimReceipt(
         LocalDateTime startsAt,
         long ticketTypeId,
         String categoryName,
-        BigDecimal price) {}
+        BigDecimal price) {
+    public static ClaimReceipt from(Claim claim) {
+        return new ClaimReceipt(
+                claim.id(),
+                claim.buyerReference(),
+                claim.issuedAt(),
+                claim.eventId(),
+                claim.eventName(),
+                claim.venue(),
+                claim.startsAt(),
+                claim.ticketTypeId(),
+                claim.categoryName(),
+                claim.price());
+    }
+}
