@@ -697,8 +697,7 @@
           },
           "buyerReference": {
             "type": "string",
-            "description": "Must contain a non-whitespace character. Earlier purchases can replay their original longer reference.",
-            "maxLength": 128,
+            "description": "Nonblank. New purchases allow up to 128 Unicode code points. Earlier purchases can replay their original longer reference.",
             "minLength": 1
           }
         },

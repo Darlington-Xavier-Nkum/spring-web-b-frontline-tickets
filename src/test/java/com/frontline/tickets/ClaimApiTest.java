@@ -102,10 +102,10 @@ class ClaimApiTest {
                                     .value("Expected a canonical UUID"));
         }
         String key = UUID.randomUUID().toString();
-        mvc.perform(claim(key, 1, "x".repeat(129)))
+        mvc.perform(claim(key, 1, "𐐀".repeat(129)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.buyerReference").exists());
-        mvc.perform(claim(key, 1, "x".repeat(128))).andExpect(status().isCreated());
+        mvc.perform(claim(key, 1, "𐐀".repeat(128))).andExpect(status().isCreated());
     }
 
     @Test

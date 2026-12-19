@@ -5,7 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
+
+import org.hibernate.validator.constraints.CodePointLength;
 
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -17,12 +18,12 @@ public record ClaimRequest(
         @NotNull @Positive @JsonDeserialize(using = TicketTypeIdDeserializer.class)
                 Long ticketTypeId,
         @NotBlank
-                @Size(max = 128, groups = NewPurchase.class)
+                @CodePointLength(max = 128, groups = NewPurchase.class)
                 @Schema(
-                        maxLength = 128,
                         description =
-                                "Must contain a non-whitespace character. Earlier purchases can"
-                                        + " replay their original longer reference.")
+                                "Nonblank. New purchases allow up to 128 Unicode code points."
+                                    + " Earlier purchases can replay their original longer"
+                                    + " reference.")
                 @JsonDeserialize(using = BuyerReferenceDeserializer.class)
                 String buyerReference) {
 
