@@ -1,5 +1,6 @@
 package com.frontline.tickets.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -12,7 +13,9 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 public record ClaimRequest(
         @NotNull @Positive @JsonDeserialize(using = TicketTypeId.class) Long ticketTypeId,
-        @NotBlank @JsonDeserialize(using = BuyerReference.class) String buyerReference) {
+        @NotBlank
+        @Schema(description = "Must contain a non-whitespace character.")
+        @JsonDeserialize(using = BuyerReference.class) String buyerReference) {
 
     public static class TicketTypeId extends ValueDeserializer<Long> {
         @Override
