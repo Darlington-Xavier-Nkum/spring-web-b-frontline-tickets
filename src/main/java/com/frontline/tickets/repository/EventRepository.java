@@ -1,41 +1,51 @@
 package com.frontline.tickets.repository;
 
 import com.frontline.tickets.model.Event;
-import org.springframework.stereotype.Repository;
-
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public class EventRepository {
+    private static final RowMapper<Event> ROW = (rs, row) ->
+            new Event(rs.getLong("id"), rs.getString("name"), rs.getString("venue"),
+                rs.getObject("starts_at", LocalDateTime.class));
+    private final JdbcClient jdbc;
 
-    private final Map<Long, Event> store = new ConcurrentHashMap<>();
-    private final AtomicLong sequence = new AtomicLong();
-
-    public EventRepository() {
-        save(new Event(null, "Highlife Night", "Accra Arena", LocalDateTime.of(2026, 12, 19, 20, 0)));
-        save(new Event(null, "Tech in Kumasi", "Kumasi City Hall", LocalDateTime.of(2027, 1, 23, 9, 0)));
+    public EventRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public List<Event> findAll() {
-        return store.values().stream().sorted(Comparator.comparing(Event::getId)).toList();
+        return jdbc.sql("SELECT * FROM events ORDER BY id").query(ROW).list();
     }
 
-    public Optional<Event> findById(Long id) { return Optional.ofNullable(store.get(id)); }
+    public Optional<Event> findById(Long id) {
+        return jdbc.sql("SELECT * FROM events WHERE id = ?").param(id).query(ROW).optional();
+    }
 
-    public boolean existsById(Long id) { return store.containsKey(id); }
+    public Optional<Event> lockById(Long id) {
+        return jdbc.sql("SELECT * FROM events WHERE id = ? FOR UPDATE").param(id).query(ROW).optional();
+    }
+
+    public boolean existsById(Long id) {
+        return findById(id).isPresent();
+    }
 
     public Event save(Event e) {
-        Long id = e.getId() != null ? e.getId() : sequence.incrementAndGet();
-        Event saved = new Event(id, e.getName(), e.getVenue(), e.getStartsAt());
-        store.put(id, saved);
-        return saved;
+        Long id = e.getId();
+        if (id == null) {
+            id = jdbc.sql("SELECT NEXT VALUE FOR event_ids").query(Long.class).single();
+        }
+        jdbc.sql("MERGE INTO events (id, name, venue, starts_at) KEY(id) VALUES (?, ?, ?, ?)")
+                .params(id, e.getName(), e.getVenue(), e.getStartsAt()).update();
+        return new Event(id, e.getName(), e.getVenue(), e.getStartsAt());
     }
 
-    public void deleteById(Long id) { store.remove(id); }
+    public void deleteById(Long id) {
+        jdbc.sql("DELETE FROM events WHERE id = ?").param(id).update();
+    }
 }
