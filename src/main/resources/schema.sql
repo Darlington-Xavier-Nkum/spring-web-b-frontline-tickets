@@ -19,6 +19,7 @@ CREATE INDEX IF NOT EXISTS claims_by_type ON claims(ticket_type_id);
 
 -- Seed the catalogue once, including when a later startup finds it empty by design.
 CREATE TABLE IF NOT EXISTS catalogue_init (id INT PRIMARY KEY);
+SET AUTOCOMMIT FALSE;
 INSERT INTO events SELECT 1, 'Highlife Night', 'Accra Arena', TIMESTAMP '2026-12-19 20:00:00'
 WHERE NOT EXISTS (SELECT 1 FROM catalogue_init);
 INSERT INTO events SELECT 2, 'Tech in Kumasi', 'Kumasi City Hall', TIMESTAMP '2027-01-23 09:00:00'
@@ -30,3 +31,5 @@ WHERE NOT EXISTS (SELECT 1 FROM catalogue_init);
 INSERT INTO ticket_types SELECT 3, 2, 'Conference pass', '300.00', 5
 WHERE NOT EXISTS (SELECT 1 FROM catalogue_init);
 MERGE INTO catalogue_init KEY(id) VALUES (1);
+COMMIT;
+SET AUTOCOMMIT TRUE;

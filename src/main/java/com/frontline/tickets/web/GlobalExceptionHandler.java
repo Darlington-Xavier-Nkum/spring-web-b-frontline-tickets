@@ -2,6 +2,7 @@ package com.frontline.tickets.web;
 
 import com.frontline.tickets.exception.ConflictException;
 import com.frontline.tickets.exception.NotFoundException;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,7 +16,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    public record ApiError(Instant timestamp, int status, String error, String message, Map<String, String> fields) {}
+    public record ApiError(
+            Instant timestamp,
+            int status,
+            String error,
+            String message,
+            Map<String, String> fields) {}
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiError> conflict(ConflictException ex) {
@@ -30,12 +36,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
+        ex.getBindingResult()
+                .getFieldErrors()
+                .forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
         return build(HttpStatus.BAD_REQUEST, "Invalid request", fields);
     }
 
-    static ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {
+    static ResponseEntity<ApiError> build(
+            HttpStatus status, String message, Map<String, String> fields) {
         return ResponseEntity.status(status)
-                .body(new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message, fields));
+                .body(
+                        new ApiError(
+                                Instant.now(),
+                                status.value(),
+                                status.getReasonPhrase(),
+                                message,
+                                fields));
     }
 }

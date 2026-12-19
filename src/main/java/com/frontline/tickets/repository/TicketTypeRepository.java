@@ -1,17 +1,24 @@
 package com.frontline.tickets.repository;
 
 import com.frontline.tickets.model.TicketType;
-import java.util.List;
-import java.util.Optional;
+
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import java.util.Optional;
+
 @Repository
 public class TicketTypeRepository {
-    private static final RowMapper<TicketType> ROW = (rs, row) ->
-            new TicketType(rs.getLong("id"), rs.getLong("event_id"), rs.getString("name"),
-                rs.getBigDecimal("price"), rs.getInt("capacity"));
+    private static final RowMapper<TicketType> ROW =
+            (rs, row) ->
+                    new TicketType(
+                            rs.getLong("id"),
+                            rs.getLong("event_id"),
+                            rs.getString("name"),
+                            rs.getBigDecimal("price"),
+                            rs.getInt("capacity"));
     private final JdbcClient jdbc;
 
     public TicketTypeRepository(JdbcClient jdbc) {
@@ -27,22 +34,40 @@ public class TicketTypeRepository {
     }
 
     public Optional<TicketType> lockById(Long id) {
-        return jdbc.sql("SELECT * FROM ticket_types WHERE id = ? FOR UPDATE").param(id).query(ROW).optional();
+        return jdbc.sql("SELECT * FROM ticket_types WHERE id = ? FOR UPDATE")
+                .param(id)
+                .query(ROW)
+                .optional();
     }
 
     public List<TicketType> findByEventId(Long eventId) {
         return jdbc.sql("SELECT * FROM ticket_types WHERE event_id = ? ORDER BY id")
-                .param(eventId).query(ROW).list();
+                .param(eventId)
+                .query(ROW)
+                .list();
     }
 
-    public TicketType save(TicketType e) {
-        Long id = e.getId();
+    public TicketType save(TicketType ticketType) {
+        Long id = ticketType.getId();
         if (id == null) {
             id = jdbc.sql("SELECT NEXT VALUE FOR type_ids").query(Long.class).single();
         }
-        jdbc.sql("MERGE INTO ticket_types (id, event_id, name, price, capacity) KEY(id) VALUES (?, ?, ?, ?, ?)")
-                .params(id, e.getEventId(), e.getName(), e.getPrice().toString(), e.getCapacity()).update();
-        return new TicketType(id, e.getEventId(), e.getName(), e.getPrice(), e.getCapacity());
+        jdbc.sql(
+                        "MERGE INTO ticket_types (id, event_id, name, price, capacity) KEY(id)"
+                            + " VALUES (?, ?, ?, ?, ?)")
+                .params(
+                        id,
+                        ticketType.getEventId(),
+                        ticketType.getName(),
+                        ticketType.getPrice().toString(),
+                        ticketType.getCapacity())
+                .update();
+        return new TicketType(
+                id,
+                ticketType.getEventId(),
+                ticketType.getName(),
+                ticketType.getPrice(),
+                ticketType.getCapacity());
     }
 
     public void deleteById(Long id) {

@@ -1,45 +1,61 @@
-# Frontline Tickets: Events API
+# Frontline Tickets
 
-Starter repository for the **Spring Web Fundamentals** applied lab. Read the lab
-brief alongside this repository; it explains the business, what you must deliver,
-and how your work is assessed.
+Spring Boot API for events, ticket types and ticket claims. Requires Java 21 and Maven.
 
-## What this is
-
-The working, layered Spring Boot API (Spring Boot 4.1, JDK 21) that Frontline Tickets'
-website uses today to list events and the ticket types on sale: controller, service and
-repository layers, request and response DTOs with validation, and a global error handler.
-It stores data in memory.
-
-## Running it
-
-Needs JDK 21 and Maven.
-
-```bash
-mvn spring-boot:run      # starts the API on http://localhost:8080
-mvn test                 # runs the existing tests
+```sh
+mvn verify
+mvn spring-boot:run
 ```
 
-The API description is at `http://localhost:8080/swagger-ui.html`.
+Open [Swagger UI](http://localhost:8080/swagger-ui.html) for the full API.
+The default H2 database is stored in `data/` relative to the launch directory.
 
-## The endpoints today
+## Claim one ticket
 
-| Method | Path | What it does |
-| --- | --- | --- |
-| GET | `/api/events` | List the events |
-| GET | `/api/events/{id}` | Fetch one event |
-| POST | `/api/events` | Add an event |
-| PUT | `/api/events/{id}` | Change an event |
-| DELETE | `/api/events/{id}` | Remove an event |
-| GET | `/api/events/{eventId}/ticket-types` | List an event's ticket types |
-| GET | `/api/events/{eventId}/ticket-types/{id}` | Fetch one ticket type |
-| POST | `/api/events/{eventId}/ticket-types` | Add a ticket type |
-| PUT | `/api/events/{eventId}/ticket-types/{id}` | Change a ticket type |
-| DELETE | `/api/events/{eventId}/ticket-types/{id}` | Remove a ticket type |
+Generate a UUID once per purchase. Keep it if the response is lost.
 
-The website depends on these endpoints, and the existing tests describe how they
-behave today. Both must still hold when you are done.
+```sh
+curl -i http://localhost:8080/api/events/1/claims \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 75aba6a7-ffbe-420d-9372-163d19e42c77' \
+  -d '{"ticketTypeId":1,"buyerReference":"booking-18"}'
+```
 
-## What to hand in
+A first purchase returns `201` with the receipt URI in `Location`. Repeating the
+command returns `200` with the same receipt. A fresh key buys another ticket.
+See the [API design](api-design.md) and [OpenAPI contract](openapi.json).
 
-See the lab brief. You will talk through your work in a live review.
+## Design decisions
+
+A buyer can purchase twice with identical details. The key distinguishes a new
+purchase from a retry. The service looks up successful keys before checking
+inventory, so a buyer can recover the last ticket's receipt after sellout.
+A changed purchase under the same key or an exhausted tier conflicts with
+current state (`409`). Invalid input gets `400`. Missing resources get `404`.
+
+Issuance takes a database lock shared by all purchases, checks capacity and
+inserts the receipt and key in one transaction. Event and ticket type row locks
+keep the receipt consistent with concurrent catalogue edits. The shared lock
+serializes unrelated purchases too, a throughput cost accepted for this small
+platform. A unique constraint also protects purchase keys.
+
+The event, category and price are copied onto the receipt at issue. Catalogue
+deletions cannot erase purchase history. Each category has its own capacity
+and count of issued receipts, so adding a VIP tier uses the existing ticket
+type endpoint.
+
+## Availability
+
+`GET /api/events/{eventId}/ticket-types/{typeId}/availability` returns
+`capacity`, `issued` and `available`. The website can show which tiers still
+have places before a buyer submits a claim. This count is a snapshot. Only a
+successful claim secures a place.
+
+## Test coverage
+
+The suite exercises the original catalogue routes, receipt creation and
+retrieval, validation errors, missing resources, conflicting keys, tier
+isolation, capacity reductions and recovery after deletion. Two simultaneous
+requests compete for one place with both matching and distinct keys. A separate
+test closes and reopens a file database and checks the receipt and catalogue
+IDs. Power loss, sustained traffic and backup restoration are untested.
